@@ -2,10 +2,11 @@
 
 [**HOME**](Home) > [**SNOWPLOW TECHNICAL DOCUMENTATION**](Snowplow technical documentation) > [**Trackers**](trackers) > [**JavaScript Tracker**](Javascript-Tracker) > General parameters
 
-*This page refers to version 2.3.0 of the Snowplow JavaScript Tracker.*
+*This page refers to version 2.4.0 of the Snowplow JavaScript Tracker.*
 *Click [here] [general-parameters-v1] for the corresponding documentation for version 1.*
 *Click [here] [general-parameters-v2.0] for the corresponding documentation for version 2.1.1.*
 *Click [here] [general-parameters-v2.2] for the corresponding documentation for version 2.2.0.*
+*Click [here] [general-parameters-v2.3] for the corresponding documentation for version 2.3.0.*
 
 <a name="general" />
 ## 2. General parameters
@@ -28,6 +29,7 @@
       - 2.2.13.2 [gaCookies context](#gaCookies)
       - 2.2.13.3 [geolocation contexts](#geolocation)
     - 2.2.14 [POST support](#post)
+    - 2.2.15 [Configuring cross-domain tracking](#cross-domain)
   - 2.3 [Other parameters](#other-methods)
     - 2.3.1 [Setting the user id](#user-id)
       - 2.3.1.1 [`setUserId`](#set-user-id)
@@ -119,6 +121,9 @@ snowplow_name_here("newTracker", "cf", "d3rkrsqld9gmqf.cloudfront.net", {
   forceSecureTracker: true,
   writeCookies: true,
   post: true,
+  crossDomainLinker: function (linkElement) {
+    return (linkElement.href === "http://acme.de" || linkElement.id === "crossDomainLink"); 
+  },
   contexts: {
     performanceTiming: true,
     gaCookies: true,
@@ -237,6 +242,51 @@ Note that at present, only the [Clojure Collector][clojure-collector] accepts ev
 You can also batch events sent by POST by setting a numeric `bufferSize` field in the argmap. This is the number of events to buffer before sending them all in a single POST. If the user navigates away from the page while the buffer is only partially full, the tracker will attempt to send all stored events immediately, but this often doesn't happen before the page unloads. Normally the tracker will store unsent events in `localStorage`, meaning that unsent events will be resent when the user next visits a page on the same domain.
 
 Note that if `localStorage` is inaccessible or you are not using it to store data, the buffer size will always be 1 to prevent losing events when the user leaves the page.
+
+<a name="cross-domain" />
+#### 2.2.15 Configuring cross-domain tracking
+
+The JavaScript Tracker can add an additional parameter named "_sp" to the querystring of outbound links. Its value includes the domain user ID for the current page and the time at which the link was clicked. This makes these values visible in the "url" field of events sent by an instance of the JavaScript Tracker on the destination page.
+
+You can configure which links get decorated this way using the `crossDomainLinker` field of the argmap. This field should be a function taking one argument (the link element) and return `true` if the link element should be decorated and false otherwise. For example, this function would only decorate those links whose destination is "http://acme.de" or whose HTML id is "crossDomainLink":
+
+```javascript
+{
+  crossDomainLinker: function (linkElement) {
+    return (linkElement.href === "http://acme.de" || linkElement.id === "crossDomainLink"); 
+  }
+}
+```
+
+If you want to decorate every link to the domain github.com:
+
+```javascript
+{
+  crossDomainLinker: function (linkElement) {
+    return /^https:\/\/github\.com/.test(linkElement.href);
+  }
+}
+```
+
+If you want to decorate every link, regardless of its destination:
+
+```javascript
+{
+  crossDomainLinker: function (linkElement) {
+    return true;
+  }
+}
+```
+
+Note that when the tracker loads, it does not immediately decorate links. Instead it adds event listeners to links which decorate them as soon as a user clicks on them or navigates to them using the keyboard. This ensures that the timestamp added to the querystring is fresh.
+
+If further links get added to the page after the tracker has loaded, you can use the tracker's `crossDomainLinker` method to add listeners again. (Listeners won't be added to links which already have them.)
+
+```javascript
+snowplow_name_here('crossDomainLinker', function () {
+  return (linkElement.href === "http://acme.de" || linkElement.id === "crossDomainLink"); 
+});
+```
 
 [Back to top](#top)  
 [Back to JavaScript technical documentation contents][contents]
@@ -468,6 +518,7 @@ The Snowplow JavaScript Tracker uses `window.localStorage` to store events in ca
 [general-parameters-v1]: https://github.com/snowplow/snowplow/wiki/1-General-parameters-for-the-Javascript-tracker-v1
 [general-parameters-v2.0]: https://github.com/snowplow/snowplow/wiki/1-General-parameters-for-the-Javascript-tracker-v2.0
 [general-parameters-v2.2]: https://github.com/snowplow/snowplow/wiki/1-General-parameters-for-the-Javascript-tracker-v2.2
+[general-parameters-v2.3]: https://github.com/snowplow/snowplow/wiki/1-General-parameters-for-the-Javascript-tracker-v2.3
 [snowplow-tracker-protocol]: https://github.com/snowplow/snowplow/wiki/SnowPlow-Tracker-Protocol
 [contexts]: https://github.com/snowplow/snowplow/wiki/2-Specific-event-tracking-with-the-Javascript-tracker-v1#custom-contexts
 [clojure-collector]: https://github.com/snowplow/snowplow/wiki/Clojure-collector
